@@ -10,7 +10,7 @@ Reproduce spatial planning history searches comparable to Orbital Witness in the
 - API documentation: https://www.planit.org.uk/api/ ; dictionary: https://www.planit.org.uk/dictionary/
 - Free API access; approximately 20.8m applications, 417 authorities, 91% mapped; more than 30 authorities not current (provider figures).
 - Investigate bbox, radius and arbitrary boundary searches, GeoJSON output, pagination, rate limits, incremental updates and authority coverage.
-- Initial test URL https://www.planit.org.uk/api/applics/geojson?lat=51.48173&lng=-0.46817&krad=0.5 returned {"error":"Spatial, date or search restrictions required in query"} in user testing. Do not treat this example as working. Verify exact syntax against documentation and actual responses; test bbox and integer radius separately.
+- The user-validated fixed-polygon QGIS algorithm successfully queries `https://www.planit.org.uk/api/applics/geojson` with a WGS84 GeoJSON `boundary`, `pg_sz=100`, one-based `page`, `compress=on` and `sort=name`. It follows the returned `total`, falls back to short-page termination, waits one second between pages and preserves returned point geometry. Treat this polygon algorithm as the proven baseline; radius and bbox variants still require separate fixtures.
 - Candidate fields: reference, uid, description, start_date, decided_date, app_state, url, area_name, address, location, last_scraped, last_different, name. Verify against actual payload.
 - Free access does not establish commercial reuse rights. Check acknowledgements, licence, caching, redistribution, attribution and expiry; contact maintainer if necessary.
 
@@ -41,13 +41,15 @@ https://www.landmark.co.uk/products/planning-api/planning-api-documentation/
 - https://landhawk.uk/ — investigate Idox group offerings and whether same upstream dataset; pricing unverified.
 
 ## Priority implementation checklist
-- User testing on 12 December established that a PlanIt bounding-box request and QGIS temporary point layer work; capture exact successful request and payload as fixtures. Resolve QVariant export errors by normalising attribute types in the standalone adapter. Render metadata in report popups with external LPA links.
-- [ ] Execute and document reproducible PlanIt requests, including exact URL encoding, paging and error handling.
+- User testing on 12 December established that the fixed-polygon PlanIt request, QGIS temporary point layer, Planning Data catalogue/extent sweep and paged title-boundary request work. Their exact algorithms and source hashes are recorded in `docs/proven-endpoint-algorithms.md`. Capture permitted response payloads as fixtures when extracting the standalone adapters. Render metadata in report popups with external LPA links.
+- [x] Document the reproducible PlanIt polygon request, paging, error handling and complex-field normalisation.
+- [ ] Capture permitted PlanIt response fixtures and separately verify bbox and radius variants.
 - [ ] Implement standalone Python adapter using native returned geometry; transform AOI to API CRS, buffer site in appropriate metric CRS. Existing QGIS tests inform fixtures.
 - [ ] Preserve source IDs, deduplicate on stable provider ID, record source CRS and geolocation precision (postcode centroids vs site coordinates).
 - [ ] Test recent and historic records against several LPAs; distinguish empty results from stale/incomplete coverage.
 - [ ] Compare sample records with Orbital Witness: exact coordinates, unusual geolocation errors, URLs, dates and missing records. Common errors may indicate shared upstream source, not proof.
 - [ ] Request Idox trial and quote; compare Searchland and Landmark if needed.
-- [ ] Add verified endpoints to flat source catalogue; discover provider styles where available and apply fallback QGIS styles by decision/status, and MapLibre styles by decision/status, with clickable portal links.
+- [x] Add the verified Planning Data and PlanIt prototype endpoints to the flat source catalogue, including paging, query and style-provenance metadata.
+- [ ] Apply fallback QGIS and MapLibre styles by decision/status, with clickable portal links; keep them distinct from source-supplied styling.
 - [ ] Record licensing notes, licence URL and expiry date on each loaded layer; distinguish unknown expiry from perpetual rights. Check persistent GeoPackage/SpatiaLite caching and commercial/client output permissions before enabling.
 - [ ] Record coverage, freshness, rate limits and retrieval timestamp in layer metadata; no negative-search assurance without coverage validation.

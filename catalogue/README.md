@@ -54,4 +54,6 @@ Every retrieved layer (including cached, raster and derived layers) must carry p
 - Add these fields to the flat-file catalogue schema and test persistence across QGIS project save/reopen, exports and server publication. Existing seed entries require review and migration; do not invent expiry dates.
 
 ## Reporting extensions
-Add dataset-specific spatial query rules, buffers, coverage evidence, report section, publisher and composite styles, rendering order, opacity/blend/pattern rules and export permissions. Keep renderer-independent styles with MapLibre and QGIS translators. Unknown coverage is not a negative finding.
+Add dataset-specific spatial query rules, buffers, coverage evidence, report section, source-style discovery, rendering order, opacity/blend/pattern rules and export permissions. Keep the raw source-specified style and its provenance distinct from the amended, renderer-independent briefing style.
+
+Every report GeoPackage must preserve both in the data source when a source style exists: raw style documents/hints and provenance through `gpkg_metadata`/`gpkg_metadata_reference`, plus separately named QGIS-compatible source and briefing styles in `layer_styles`. Only the reviewed briefing style is the default; source styles remain selectable and must never be overwritten by application amendments. See `../docs/source-style-discovery.md`.
