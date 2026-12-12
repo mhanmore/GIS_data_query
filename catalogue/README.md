@@ -43,3 +43,12 @@ These are **seed index candidates**, not assertions that each URL is an API or a
 - Geospatial metadata (UK GEMINI): https://www.gov.uk/government/publications/making-your-geospatial-data-easy-to-find-metadata-best-practice-guide-for-data-publishers/making-your-data-easy-to-find-metadata-best-practice-guide-for-data-publishers
 - Planning Data guidance: https://www.planning.data.gov.uk/guidance/specifications/
 - API standards: https://www.gov.uk/guidance/gds-api-technical-and-data-standards
+
+## Mandatory per-layer licensing metadata
+Every layer loaded into QGIS (including temporary, cached, raster and derived layers) must carry persistent, user-visible licensing metadata in its QGIS layer metadata and machine-readable custom properties, preserved when saving or publishing where supported:
+- `licence_name`, `licence_notes` (including restrictions, permitted use, attribution and redistribution conditions), and `licence_url` (official terms; additional source links where relevant).
+- `licence_expiry_date`: ISO 8601 calendar date (YYYY-MM-DD), or null if no date is established. Accompany with `licence_expiry_status` (dated, no_expiry, unknown, or conditional) so unknown is never mistaken for perpetual permission.
+- Record licence commencement/acquisition date and terms verification date where relevant; calculate expiry from a duration only when the applicable commencement date and terms are established. Preserve provenance and distinguish dataset-specific terms from service terms.
+- Surface licence notes, links and expiry in QGIS layer properties and the search audit; flag unknown or approaching expiry, and prevent automatic activation/reuse of expired or unverified licences pending review. Public access alone does not establish reuse rights.
+- Propagate applicable source licences to derived layers and retain multiple licences where necessary; do not imply that combining sources removes restrictions.
+- Add these fields to the flat-file catalogue schema and test persistence across QGIS project save/reopen, exports and server publication. Existing seed entries require review and migration; do not invent expiry dates.
