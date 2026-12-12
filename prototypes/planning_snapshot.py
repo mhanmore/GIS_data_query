@@ -4,6 +4,9 @@ the eventual plugin must use cancellable background tasks.
 Verify Planning Data API parameter and pagination semantics before reliance.
 """
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import processing
 from urllib.parse import urlencode
 from qgis.core import (QgsProject, QgsCoordinateReferenceSystem,
     QgsCoordinateTransform, QgsGeometry, QgsVectorLayer, QgsFeature,
@@ -14,12 +17,15 @@ from qgis.utils import iface
 
 BASE = "https://www.planning.data.gov.uk"
 
-def get_json(path, params=None):
+def get_bytes(path, params=None):
     url = BASE + path + ("?" + urlencode(params) if params else "")
     request = QgsBlockingNetworkRequest()
     if request.get(QNetworkRequest(QUrl(url))) != QgsBlockingNetworkRequest.NoError:
         raise RuntimeError(request.errorMessage())
-    return json.loads(bytes(request.reply().content()).decode("utf-8"))
+    return bytes(request.reply().content())
+
+def get_json(path, params=None):
+    return json.loads(get_bytes(path, params))
 
 def extent_wkt():
     canvas = iface.mapCanvas()
@@ -27,54 +33,53 @@ def extent_wkt():
         QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance())
     return QgsGeometry.fromRect(transform.transformBoundingBox(canvas.extent())).asWkt()
 
-def entities(dataset, wkt):
-    offset = 0
-    seen_pages = set()
-    while True:
-        page = get_json("/entity.json", {"dataset": dataset,
-            "geometry": wkt, "geometry_relation": "intersects",
-            "limit": 100, "offset": offset})
-        rows = page.get("entities", [])
-        if not rows:
-            return
-        signature = tuple(str(row.get("entity")) for row in rows)
-        if signature in seen_pages:
-            raise RuntimeError("Repeated API page; pagination requires review")
-        seen_pages.add(signature)
-        yield from rows
-        offset += len(rows)
-        if offset >= int(page.get("count", offset + 1)):
-            return
-
-def append_rows(layer, rows):
-    provider = layer.dataProvider()
-    keys = sorted({k for row in rows for k in row if k != "geometry"})
-    provider.addAttributes([QgsField(k, QVariant.String) for k in keys
-                            if layer.fields().indexFromName(k) < 0])
-    layer.updateFields()
-    features = []
-    for row in rows:
-        geom = QgsGeometry.fromWkt(row.get("geometry") or "")
-        if geom.isNull() or geom.isEmpty():
-            continue
-        if QgsWkbTypes.geometryType(geom.wkbType()) != layer.geometryType():
-            continue
-        if not geom.isMultipart():
-            geom.convertToMultiType()
-        feature = QgsFeature(layer.fields())
-        feature.setGeometry(geom)
-        for key in keys:
-            value = row.get(key)
-            feature[key] = (json.dumps(value, ensure_ascii=False)
-                            if isinstance(value, (dict, list)) else
-                            str(value) if value is not None else None)
-        features.append(feature)
-    ok, added = provider.addFeatures(features)
-    if not ok:
-        raise RuntimeError("Failed to append features")
-    layer.updateExtents()
-    layer.triggerRepaint()
-    return len(added)
+def native_layers(dataset, wkt):
+    """Read GeoJSON pages through QGIS/OGR, then merge into memory."""
+    with TemporaryDirectory(prefix="planning-data-") as directory:
+        offset = 0
+        seen_pages = set()
+        by_type = {}
+        while True:
+            raw = get_bytes("/entity.geojson", {"dataset": dataset,
+                "geometry": wkt, "geometry_relation": "intersects",
+                "limit": 100, "offset": offset})
+            page = json.loads(raw)
+            if page.get("type") != "FeatureCollection":
+                raise RuntimeError("Expected a GeoJSON FeatureCollection")
+            rows = page.get("features", [])
+            if not rows:
+                break
+            signature = json.dumps(rows, sort_keys=True)
+            if signature in seen_pages:
+                raise RuntimeError("Repeated API page; pagination requires review")
+            seen_pages.add(signature)
+            path = Path(directory) / f"page_{offset}.geojson"
+            path.write_bytes(raw)
+            # OGR handles geometry and attribute decoding. Separate mixed
+            # geometry families using the native QGIS processing algorithm.
+            source = QgsVectorLayer(str(path), dataset, "ogr")
+            if not source.isValid():
+                raise RuntimeError("QGIS could not open GeoJSON page")
+            result = processing.run("native:filterbygeometry", {
+                "INPUT": source, "POINTS": "memory:",
+                "LINES": "memory:", "POLYGONS": "memory:",
+                "NO_GEOMETRY": "memory:"})
+            if result["NO_GEOMETRY"].featureCount():
+                raise RuntimeError("GeoJSON page contains non-spatial records")
+            for output in ("POINTS", "LINES", "POLYGONS"):
+                layer = result[output]
+                if layer.featureCount():
+                    by_type.setdefault(output, []).append(layer)
+            offset += len(rows)
+            count = page.get("count")
+            if isinstance(count, int) and offset >= count:
+                break
+        for kind, layers in by_type.items():
+            merged = processing.run("native:mergevectorlayers", {
+                "LAYERS": layers, "CRS": QgsCoordinateReferenceSystem("EPSG:4326"),
+                "OUTPUT": "memory:"})["OUTPUT"]
+            merged.setName(f"{dataset} ({kind.lower()})")
+            yield merged
 
 def load_planning_snapshot():
     wkt = extent_wkt()
@@ -94,21 +99,10 @@ def load_planning_snapshot():
             continue
         count, status, detail = 0, "searched", ""
         try:
-            rows = list(entities(dataset, wkt))
-            for kind, uri in [(QgsWkbTypes.PointGeometry, "MultiPoint"),
-                              (QgsWkbTypes.LineGeometry, "MultiLineString"),
-                              (QgsWkbTypes.PolygonGeometry, "MultiPolygon")]:
-                subset = [r for r in rows if QgsWkbTypes.geometryType(
-                    QgsGeometry.fromWkt(r.get("geometry") or "").wkbType()) == kind]
-                if not subset:
-                    continue
-                layer = QgsVectorLayer(uri + "?crs=EPSG:4326",
-                    dataset + " (" + uri + ")", "memory")
-                count += append_rows(layer, subset)
+            for layer in native_layers(dataset, wkt):
+                count += layer.featureCount()
                 project.addMapLayer(layer, False)
                 group.addLayer(layer)
-            if count != len(rows):
-                status, detail = "partial", "Some returned records lacked supported geometry"
         except Exception as exc:
             status, detail = "error", str(exc)
         feature = QgsFeature(report.fields())
