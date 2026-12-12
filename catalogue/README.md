@@ -2,8 +2,8 @@
 
 The source registry will be plain text, tracked in Git, with schema validation and auditable AI-proposed changes.
 
-## Initial decision to resolve
-Evaluate **NDJSON (one record per line)** versus **YAML** for minimal Git diffs, field readability, stable IDs, easy machine edits and meaningful review. Data-source entries and discovery-index entries should either share a `kind` discriminator or use separate files with equivalent provenance fields. Do not mix mutable runtime health status with authoritative source metadata; health-check outputs are generated artefacts unless a reviewed maintenance proposal updates the canonical registry.
+## Registry format
+Use the existing **NDJSON (one record per line)** registry for minimal Git diffs, stable IDs and machine edits. Data-source entries and discovery-index entries should either share a `kind` discriminator or use separate files with equivalent provenance fields. Do not mix mutable runtime health status with authoritative source metadata; health-check outputs are generated artefacts unless a reviewed maintenance proposal updates the canonical registry.
 
 ## Conceptual entries
 - `kind: index`: discovery website, API catalogue, feed, sitemap, index API, coverage/jurisdiction, publisher, how to discover datasets, update cadence.
@@ -45,10 +45,13 @@ These are **seed index candidates**, not assertions that each URL is an API or a
 - API standards: https://www.gov.uk/guidance/gds-api-technical-and-data-standards
 
 ## Mandatory per-layer licensing metadata
-Every layer loaded into QGIS (including temporary, cached, raster and derived layers) must carry persistent, user-visible licensing metadata in its QGIS layer metadata and machine-readable custom properties, preserved when saving or publishing where supported:
+Every retrieved layer (including cached, raster and derived layers) must carry persistent licensing metadata in the canonical snapshot and report manifest, propagated to GeoPackage metadata and QGIS layer metadata/custom properties where supported:
 - `licence_name`, `licence_notes` (including restrictions, permitted use, attribution and redistribution conditions), and `licence_url` (official terms; additional source links where relevant).
 - `licence_expiry_date`: ISO 8601 calendar date (YYYY-MM-DD), or null if no date is established. Accompany with `licence_expiry_status` (dated, no_expiry, unknown, or conditional) so unknown is never mistaken for perpetual permission.
 - Record licence commencement/acquisition date and terms verification date where relevant; calculate expiry from a duration only when the applicable commencement date and terms are established. Preserve provenance and distinguish dataset-specific terms from service terms.
 - Surface licence notes, links and expiry in QGIS layer properties and the search audit; flag unknown or approaching expiry, and prevent automatic activation/reuse of expired or unverified licences pending review. Public access alone does not establish reuse rights.
 - Propagate applicable source licences to derived layers and retain multiple licences where necessary; do not imply that combining sources removes restrictions.
 - Add these fields to the flat-file catalogue schema and test persistence across QGIS project save/reopen, exports and server publication. Existing seed entries require review and migration; do not invent expiry dates.
+
+## Reporting extensions
+Add dataset-specific spatial query rules, buffers, coverage evidence, report section, publisher and composite styles, rendering order, opacity/blend/pattern rules and export permissions. Keep renderer-independent styles with MapLibre and QGIS translators. Unknown coverage is not a negative finding.
