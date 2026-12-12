@@ -3,7 +3,7 @@
 **Priority: HIGH — early prototype.** Research snapshot: 12 December 2026.
 
 ## Objective
-Reproduce spatial planning history searches comparable to Orbital Witness in QGIS: canvas extent, selected site polygon and configurable buffer; native point geometry, LPA, reference, description of development, received/validated and decision dates, decision/status and direct LPA portal URL. Orbital Witness's actual supplier remains unconfirmed. Avoid maintaining a national scraper if a suitable upstream API exists.
+Reproduce spatial planning history searches comparable to Orbital Witness in the local reporting engine and QGIS export: canvas extent, selected site polygon and configurable buffer; native point geometry, LPA, reference, description of development, received/validated and decision dates, decision/status and direct LPA portal URL. Orbital Witness's actual supplier remains unconfirmed. Avoid maintaining a national scraper if a suitable upstream API exists.
 
 ## 1. UK PlanIt — first prototype
 - https://www.planit.org.uk/ — Andrew Speakman (andrew@planit.org.uk).
@@ -41,12 +41,13 @@ https://www.landmark.co.uk/products/planning-api/planning-api-documentation/
 - https://landhawk.uk/ — investigate Idox group offerings and whether same upstream dataset; pricing unverified.
 
 ## Priority implementation checklist
+- User testing on 12 December established that a PlanIt bounding-box request and QGIS temporary point layer work; capture exact successful request and payload as fixtures. Resolve QVariant export errors by normalising attribute types in the standalone adapter. Render metadata in report popups with external LPA links.
 - [ ] Execute and document reproducible PlanIt requests, including exact URL encoding, paging and error handling.
-- [ ] Prototype in QGIS Python environment using native returned geometry; transform canvas extent to API CRS, buffer site in appropriate metric CRS.
+- [ ] Implement standalone Python adapter using native returned geometry; transform AOI to API CRS, buffer site in appropriate metric CRS. Existing QGIS tests inform fixtures.
 - [ ] Preserve source IDs, deduplicate on stable provider ID, record source CRS and geolocation precision (postcode centroids vs site coordinates).
 - [ ] Test recent and historic records against several LPAs; distinguish empty results from stale/incomplete coverage.
 - [ ] Compare sample records with Orbital Witness: exact coordinates, unusual geolocation errors, URLs, dates and missing records. Common errors may indicate shared upstream source, not proof.
 - [ ] Request Idox trial and quote; compare Searchland and Landmark if needed.
-- [ ] Add verified endpoints to flat source catalogue; discover provider styles where available and apply fallback QGIS styles by decision/status, with clickable portal links.
+- [ ] Add verified endpoints to flat source catalogue; discover provider styles where available and apply fallback QGIS styles by decision/status, and MapLibre styles by decision/status, with clickable portal links.
 - [ ] Record licensing notes, licence URL and expiry date on each loaded layer; distinguish unknown expiry from perpetual rights. Check persistent GeoPackage/SpatiaLite caching and commercial/client output permissions before enabling.
 - [ ] Record coverage, freshness, rate limits and retrieval timestamp in layer metadata; no negative-search assurance without coverage validation.
