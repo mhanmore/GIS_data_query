@@ -4,6 +4,7 @@
 Build a QGIS-first, extensible tool that identifies, queries, styles and loads relevant UK public geospatial data for a selected feature or canvas extent. Assemble an auditable site snapshot for planning, land ownership, heritage, environmental, contamination, mining, flooding and historical-land-use research. Work with openly accessible authoritative sources without implying equivalence to insured commercial searches.
 
 ## Design principles (decide before implementation)
+- [ ] **QGIS-native execution is mandatory.** Develop and test within the QGIS Python environment using PyQGIS, Qt and QGIS network/task facilities; the intended product is a QGIS plugin. Console prototypes are starting points, not standalone Python applications. Avoid dependencies requiring a separate interpreter or incompatible Qt/GDAL installations. Separate reusable query logic from GUI and project mutation; move network work off the GUI thread in the plugin, support cancellation, and perform layer/project updates on the main thread. Test supported QGIS versions and platforms.
 - [ ] **Adopt government and geospatial standards first.** Review the [UK Geospatial Data Standards Register](https://www.gov.uk/government/publications/uk-geospatial-data-standards-register/national-geospatial-data-standards-register), UK GEMINI / ISO 19115 metadata, [DCAT 3 government recommendation](https://www.gov.uk/government/publications/recommended-open-standards-for-government/using-metadata-to-describe-data-assets-in-a-data-catalogue), INSPIRE where applicable, the GDS API guidance and the [Planning Data specifications](https://www.planning.data.gov.uk/guidance/specifications/). Document selected versions, mappings and exceptions in an architecture decision record. Be compatible with standards; do not claim official compliance without tests.
 - [ ] **Canonical Git-tracked source registry.** Use a human/AI-editable, deterministic flat-file representation (initial proposal: YAML or JSON; evaluate compact NDJSON with one record per source for cleaner diffs). Keep persistent stable IDs; separate *index/catalogue pages* from *actual data services* using a `kind` field or separate flat files with the same schema conventions. Do not scatter endpoint URLs throughout application code.
 - [ ] **Schema, provenance and validation.** Add a JSON Schema and tests for identifiers, publisher, title, source/index URL, protocol, service URL, layer/collection ID, geographic coverage, CRS, licence/attribution, discovery method, upstream metadata URL, source revision, last checked, check status, supported queries, geometry, access restrictions, confidence and styling metadata. Preserve raw upstream metadata or a link/hash; map fields to GEMINI/DCAT where meaningful. Allow unknown/null, not invented metadata.
@@ -34,7 +35,7 @@ Build a QGIS-first, extensible tool that identifies, queries, styles and loads r
 - [ ] Compare coverage against commercial environmental-search inventories to identify openly reusable evidence versus proprietary modelling, interpretation and insured conclusions.
 
 ## Phase 4 — integration, tests and maintenance
-- [ ] Decide QGIS plugin vs Python Processing provider vs both; keep discovery logic independently testable. Assess PostGIS cache and QGIS Server reuse.
+- [ ] Implement a QGIS plugin; evaluate a complementary Processing provider; keep discovery logic independently testable. Assess PostGIS cache and QGIS Server reuse.
 - [ ] CI: schema validation, duplicate ID checks, source URL/HTTP health, capabilities parsing fixtures, QGIS-compatible style tests, licensing flags and change report generation.
 - [ ] Scheduled registry maintenance workflow: monitor index websites, API metadata, RSS/sitemaps/releases; propose PRs for changed/new entries, never auto-merge unreviewed AI changes.
 - [ ] Test against small/large sites, multiple CRS, no-data responses, unavailable services, non-overlapping polygons, thousands of features, timeouts and mixed licence conditions.
@@ -42,3 +43,6 @@ Build a QGIS-first, extensible tool that identifies, queries, styles and loads r
 
 ## Minimum useful deliverable
 Given a BNG site geometry or canvas extent, discover supported datasets, request and load only geographically relevant vector layers into themed groups with appropriate symbology, and produce a search audit. The catalogue and list of discovery-index websites remain plain-text, schema-validated and Git-versioned; maintenance can be proposed via automated pull requests.
+
+## Early prototypes
+- [ ] Review and test `prototypes/planning_snapshot.py` and `prototypes/title_boundaries.py` in the QGIS Python console before extracting shared adapters. These are reconstructed drafts, not verified copies of the original conversation scripts.
