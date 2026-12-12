@@ -1,10 +1,36 @@
-# TODO — GIS Data Query
+# GIS Data Query — local-first planning intelligence
 
-## Vision
-Build a QGIS-first, extensible tool that identifies, queries, styles and loads relevant UK public geospatial data for a selected feature or canvas extent. Assemble an auditable site snapshot for planning, land ownership, heritage, environmental, contamination, mining, flooding and historical-land-use research. Work with openly accessible authoritative sources without implying equivalence to insured commercial searches.
+## Product and architecture
+Personal professional planning research tool, initially England, running locally on Apple Silicon macOS. Target: a five-minute site briefing and analysis pack, not an insured search or definitive legal opinion. Browser-first, QGIS-independent core; QGIS Desktop is an investigation client, not the reporting engine. No mandatory VPS, QGIS Server, database or QGIS runtime for core queries.
 
-## Design principles (decide before implementation)
-- [ ] **QGIS-native execution is mandatory.** Develop and test within the QGIS Python environment using PyQGIS, Qt and QGIS network/task facilities; the intended product is a QGIS plugin. Console prototypes are starting points, not standalone Python applications. Avoid dependencies requiring a separate interpreter or incompatible Qt/GDAL installations. Separate reusable query logic from GUI and project mutation; move network work off the GUI thread in the plugin, support cancellation, and perform layer/project updates on the main thread. Test supported QGIS versions and platforms.
+Input: localhost:8080/?lat=51.56437&lon=-0.15386 (also parse decimal coordinates with hemisphere suffixes); later address/UPRN/title identifiers, drawn/uploaded AOI and selected QGIS feature. Query INSPIRE for all containing polygons, show candidates and allow multi-selection/manual boundary amendment; do not imply definitive legal boundaries. If no match, offer drawn AOI or explicit point buffer.
+
+Pipeline: FastAPI + HTTPX async adapters -> canonical site snapshot -> Shapely/GEOS, PyProj, GDAL/Pyogrio -> HTML/Jinja2 + MapLibre GL JS -> optional Playwright Chromium PDF and GeoPackage/QGZ export workers. Use EPSG:27700 for metric UK analysis and WGS84 GeoJSON for web display. Preserve native returned geometries, source IDs, original CRS and raw responses where permitted. Query bbox then precise local spatial filtering; dataset-specific buffers (initial candidates 50/250/1000 m, configurable), pagination, deduplication, intersection area/percentage and nearest distance. Point application locations are not application boundaries.
+
+Report: site key map, planning history and nearby applications, policy designations, heritage, trees/TPO, ecology, nutrient catchments, flooding, infrastructure and other catalogue-driven sections. Show metadata in predictable popups with external LPA portal links, not embedded portal pages. Progressive results and explicit coverage states: matched, verified no match, incomplete/unknown, failed, not checked. Record query extent, timestamps, dataset vintage, coverage, errors, licences and attribution. No negative assurance from empty or failed responses.
+
+Cartography: renderer-independent style definitions, publisher and composite styles separately; MapLibre thematic maps, detail pull-outs, scale bars, north arrows, legends, numbered feature/table cross-references, monochrome vector basemap with labels above overlays. Support feature vs layer opacity, multiply blending, patterns, outlines, order and scale rules. Verify native blend properties against pinned MapLibre release and actual browser/PDF output; fallback to normal opacity or separately rendered maps if unsupported. PDF via print CSS and Playwright, wait for tiles/fonts/maps, capture maps at target print resolution (300 DPI target); preserve selectable report text and hyperlinks. Test attribution and page breaks.
+
+Outputs: dated immutable report directory with HTML, PDF, manifest, optional raw responses, GeoPackage and relative-path QGZ. GeoPackage has native geometries, thematic layers, source IDs and licence metadata table; optional headless PyQGIS worker adds embedded styles, metadata, aliases, forms, links, groups, map themes and project extent. One writer per report, atomic publication; no shared writable GPKG. Refresh creates a new snapshot and diff without overwriting manual analysis. Export only permitted data; manifest records exclusions. Future thin QGIS plugin calls local API asynchronously, loads results on GUI thread, supports cancellation. QGIS Server remains independent for bespoke collaborative publication only.
+
+## macOS / Apple Silicon container strategy
+- Docker Compose on macOS using native linux/arm64 images and builds (platform: linux/arm64); use Apple Virtualization Framework where supported. Verify image manifests, uname -m and dependency availability; avoid Rosetta/AMD64 emulation in normal operation. Pin compatible Python, GDAL/PROJ/GEOS, Chromium/Playwright and QGIS versions; build ARM64 images from supported distro packages if upstream images lack ARM64. Do not mix incompatible pip GDAL bindings and system GDAL.
+- Core API/spatial worker stays lightweight; PDF and PyQGIS workers separate, optional Compose profiles or on-demand jobs. QT_QPA_PLATFORM=offscreen for PyQGIS; initialise Processing only when required. Use qgis_process for specialist models if needed. No QGIS Server dependency.
+- Browser MapLibre uses native macOS GPU; Linux container Chromium may use software WebGL (test SwiftShader and required browser flags with pinned versions, never assume Metal passthrough). If unsuitable, use a native macOS Chromium/Playwright worker via local job interface, or QGIS map-render fallback. Verify actual blend output, map readiness and 300 DPI capture.
+- Start with configurable Docker VM allocation e.g. 8 CPU / 16 GB RAM, benchmark and tune rather than hard-code; cap concurrent heavy PDF/GIS jobs, parallelise bounded network queries. Use named volumes for caches/database and temporary work, bind mount only designated output/project directory (VirtioFS where supported). Keep large caches out of Git; use local scratch then atomic copy/rename within destination filesystem. Test permissions and relative QGZ paths in native QGIS.
+- Bind API to 127.0.0.1 by default; optional authenticated private Tailscale access when Mac awake. No public exposure; secrets in local env/secret files, not Git. External API queries disclose search geography. Portable Compose configuration for optional future VPS. PostGIS only when persistent national caches justify it.
+- Acceptance: ARM64 smoke tests for API, geometry/CRS, GPKG read/write, QGZ reopen, headless WebGL/PDF; benchmark representative sites including this example coordinate; record timings, peak memory, failures and cold/warm cache. Five minutes is a target, not a measured SLA.
+
+## Implementation order
+1. Validate source catalogue schema and extract reusable adapters from existing QGIS console prototypes (retain useful prototypes as reference, not production runtime).
+2. ARM64 Compose spike: core, browser/PDF and optional QGIS export; test dependencies and rendering.
+3. Coordinate/AOI resolution, INSPIRE, Planning Data discovery and PlanIt bbox/pagination; canonical snapshot and coverage audit.
+4. HTML/MapLibre report, planning metadata popups, thematic maps and PDF.
+5. GeoPackage export, then styled QGZ/embedded styles and local output directories.
+6. Extend catalogue-driven sources, historical imagery and analysis; caching, refresh/diff and optional thin QGIS plugin.
+7. CI fixtures, schema/style/licence checks, geometry edge cases, timeouts, partial coverage and reviewed automated catalogue maintenance.
+
+## Source registry and standards
 - [ ] **Adopt government and geospatial standards first.** Review the [UK Geospatial Data Standards Register](https://www.gov.uk/government/publications/uk-geospatial-data-standards-register/national-geospatial-data-standards-register), UK GEMINI / ISO 19115 metadata, [DCAT 3 government recommendation](https://www.gov.uk/government/publications/recommended-open-standards-for-government/using-metadata-to-describe-data-assets-in-a-data-catalogue), INSPIRE where applicable, the GDS API guidance and the [Planning Data specifications](https://www.planning.data.gov.uk/guidance/specifications/). Document selected versions, mappings and exceptions in an architecture decision record. Be compatible with standards; do not claim official compliance without tests.
 - [ ] **Canonical Git-tracked source registry.** Use a human/AI-editable, deterministic flat-file representation (initial proposal: YAML or JSON; evaluate compact NDJSON with one record per source for cleaner diffs). Keep persistent stable IDs; separate *index/catalogue pages* from *actual data services* using a `kind` field or separate flat files with the same schema conventions. Do not scatter endpoint URLs throughout application code.
 - [ ] **Schema, provenance and validation.** Add a JSON Schema and tests for identifiers, publisher, title, source/index URL, protocol, service URL, layer/collection ID, geographic coverage, CRS, licence/attribution, discovery method, upstream metadata URL, source revision, last checked, check status, supported queries, geometry, access restrictions, confidence and styling metadata. Preserve raw upstream metadata or a link/hash; map fields to GEMINI/DCAT where meaningful. Allow unknown/null, not invented metadata.
@@ -12,40 +38,20 @@ Build a QGIS-first, extensible tool that identifies, queries, styles and loads r
 - [ ] **Separate metadata and data.** Source registry is version-controlled; fetched features, large caches and imagery are not committed. Keep stable dataset identities independent of changing service URLs. Store retrieval history, dataset vintage and evidence of failed lookups.
 - [ ] **Open formats, interoperability and maintainability.** Favour OGC API Features, WFS, WMS/WMTS, GeoJSON, GeoPackage, GeoTIFF and OpenAPI where available; support ArcGIS REST and XYZ as pragmatic adapters. Use BNG EPSG:27700 for UK analysis where appropriate and retain declared source CRS. Avoid provider lock-in and undocumented scraping.
 
-## Phase 1 — catalogue and discovery
+
+## Catalogue discovery backlog
 - [ ] Catalogue schema and sample entries; define dataset-vs-service-vs-collection identities and relationships; distinguish authoritative, third-party and derived sources.
 - [ ] Seed **discovery index URLs** in the registry: [data.gov.uk](https://www.data.gov.uk/), [data.gov.uk API catalogue](https://www.api.gov.uk/gds/data-gov-uk/), [planning.data.gov.uk](https://www.planning.data.gov.uk/), [Planning Data specifications](https://www.planning.data.gov.uk/guidance/specifications/), [Defra Data Services](https://environment.data.gov.uk/), [Defra Open Data](https://environment.data.gov.uk/dataset/), [Natural England open data](https://naturalengland-defra.opendata.arcgis.com/), [BGS](https://www.bgs.ac.uk/technologies/web-services/api/), [Historic England](https://historicengland.org.uk/listing/the-list/data-downloads/), [Mining Remediation Authority](https://www.miningremediation.gov.uk/), [OS OpenData](https://www.ordnancesurvey.co.uk/products/open-data), [NLS historical maps](https://geo.nls.uk/maps/api/nls/), local authority open-data/ArcGIS portals, [UK Geospatial Data Standards Register](https://www.gov.uk/government/publications/uk-geospatial-data-standards-register/national-geospatial-data-standards-register) and [GDS standards catalogue](https://www.gov.uk/government/publications/data-standards-authority-standards-catalogue/standards-catalogue). Treat initial entries as discovery candidates, not verified GIS endpoints.
 - [ ] Enumerate catalogue resources using DCAT, CKAN and searchable APIs where possible; use web pages / feeds / sitemaps only when necessary. Detect additions, changes, deprecations, service URL migrations and new versions.
 - [ ] Protocol adapters: planning.data.gov.uk collections, ArcGIS REST FeatureServer/MapServer, OGC API Features, WFS, WMS/WMTS, XYZ/TileJSON, file downloads, and optional STAC imagery.
 - [ ] Discover metadata and service capabilities, pagination, bounding-box filters, geometry field, available formats, scale limits, layer counts, dates and licensing. Implement rate limiting, retries, caching, bounded requests and per-provider concurrency controls.
-- [ ] Query QGIS canvas, selected feature or drawn AOI; user-selectable/per-dataset buffer. Detect genuine spatial overlap and skip empty datasets. De-duplicate repeated runs and refresh for new extents.
+- [ ] Query resolved site geometry, selected feature, canvas extent or drawn AOI; user-selectable/per-dataset buffer. Detect genuine spatial overlap and skip empty datasets. De-duplicate repeated runs and refresh for new extents.
 - [ ] First coverage: planning boundaries/designations, environment and pollution/landfill, flood and groundwater, ecology, heritage, geology/mining, ownership identifiers and historic imagery. Add related data only when evidence of lawful public access exists.
 
-## Phase 2 — styling and presentation
-- [ ] Automatically discover publisher style from ArcGIS `drawingInfo`, WMS named styles and `GetLegendGraphic`, SLD, QML, accompanying layer files or style guidance. Test QGIS's native ArcGIS renderer translation.
-- [ ] Store **publisher** and **composite** styles separately; publisher fidelity where possible, and accessible overlay styling with patterns/line types as well as colours. Record style provenance, licence and version.
-- [ ] Import field aliases, coded domains, display labels, scale ranges, metadata links and required attributions. Group layers into stable thematic trees with consistent naming.
-- [ ] Load vector features as temporary QGIS layers initially (offer save to GeoPackage or PostGIS); use remote raster layers for historical imagery/maps where allowed.
 
-## Phase 3 — history and evidence
-- [ ] Esri World Imagery Wayback: discover release history; identify locally distinct releases across AOI; distinguish publication from image acquisition dates; query attribution and usage terms.
-- [ ] Historical OS mapping (e.g. NLS) and other imagery time series; maintain survey/acquisition date vs publication date distinctions.
-- [ ] Exploratory AI-assisted classification of former industrial features from georeferenced maps, keeping source references, confidence and manual-review status.
-- [ ] Site search audit with success/zero-results/error/not-checked distinctions, time, parameters, dataset version, evidence URL, licence and limitations; export a reproducible snapshot/report.
-- [ ] Compare coverage against commercial environmental-search inventories to identify openly reusable evidence versus proprietary modelling, interpretation and insured conclusions.
-
-## Phase 4 — integration, tests and maintenance
-- [ ] Implement a QGIS plugin; evaluate a complementary Processing provider; keep discovery logic independently testable. Assess PostGIS cache and QGIS Server reuse.
-- [ ] CI: schema validation, duplicate ID checks, source URL/HTTP health, capabilities parsing fixtures, QGIS-compatible style tests, licensing flags and change report generation.
-- [ ] Scheduled registry maintenance workflow: monitor index websites, API metadata, RSS/sitemaps/releases; propose PRs for changed/new entries, never auto-merge unreviewed AI changes.
-- [ ] Test against small/large sites, multiple CRS, no-data responses, unavailable services, non-overlapping polygons, thousands of features, timeouts and mixed licence conditions.
-- [ ] Documentation: onboarding, source contributing guide, provenance/reliability policy, legal and attribution policy, standards mapping and example QGIS workflows.
-
-## Minimum useful deliverable
-Given a BNG site geometry or canvas extent, discover supported datasets, request and load only geographically relevant vector layers into themed groups with appropriate symbology, and produce a search audit. The catalogue and list of discovery-index websites remain plain-text, schema-validated and Git-versioned; maintenance can be proposed via automated pull requests.
-
-## Early prototypes
-- [ ] Review and test `prototypes/planning_snapshot.py` and `prototypes/title_boundaries.py` in the QGIS Python console before extracting shared adapters. These are reconstructed drafts, not verified copies of the original conversation scripts.
+## Additional research
+- Historical OS/NLS mapping and Esri Wayback: distinguish acquisition/survey and publication dates; verify terms and locally distinct releases. Explore AI-assisted historical industrial feature classification with confidence and manual review. Compare coverage with commercial environmental-search inventories without implying equivalence.
+- Discover publisher styles from ArcGIS drawingInfo, WMS legends, SLD/QML and accompanying guidance; preserve aliases, coded domains and attribution. Test translation to both MapLibre and QGIS.
 
 ## Mandatory per-layer licensing metadata
 Every layer loaded into QGIS (including temporary, cached, raster and derived layers) must carry persistent, user-visible licensing metadata in its QGIS layer metadata and machine-readable custom properties, preserved when saving or publishing where supported:
