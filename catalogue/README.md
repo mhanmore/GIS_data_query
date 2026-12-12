@@ -1,0 +1,45 @@
+# Source registry design
+
+The source registry will be plain text, tracked in Git, with schema validation and auditable AI-proposed changes.
+
+## Initial decision to resolve
+Evaluate **NDJSON (one record per line)** versus **YAML** for minimal Git diffs, field readability, stable IDs, easy machine edits and meaningful review. Data-source entries and discovery-index entries should either share a `kind` discriminator or use separate files with equivalent provenance fields. Do not mix mutable runtime health status with authoritative source metadata; health-check outputs are generated artefacts unless a reviewed maintenance proposal updates the canonical registry.
+
+## Conceptual entries
+- `kind: index`: discovery website, API catalogue, feed, sitemap, index API, coverage/jurisdiction, publisher, how to discover datasets, update cadence.
+- `kind: dataset`: persistent dataset identifier, official title, publisher, geography, metadata URL, service distributions, source lineage, licensing, provenance and update status.
+- `kind: service`: access endpoint, protocol, collection/layer identifier, query capabilities, CRS, format, authentication, rate limit, style metadata.
+
+Prefer mappings to **DCAT 3** for catalogues/datasets/distributions and **UK GEMINI / ISO 19115** for geospatial metadata. Keep application-specific metadata in clearly named extensions. Avoid treating the Planning Data schema as a universal national schema: apply its conventions to relevant planning datasets and preserve the original source model elsewhere.
+
+## Proposed source discovery indexes
+- https://www.data.gov.uk/
+- https://www.api.gov.uk/gds/data-gov-uk/
+- https://www.planning.data.gov.uk/
+- https://www.planning.data.gov.uk/guidance/specifications/
+- https://environment.data.gov.uk/
+- https://naturalengland-defra.opendata.arcgis.com/
+- https://www.bgs.ac.uk/technologies/web-services/api/
+- https://historicengland.org.uk/listing/the-list/data-downloads/
+- https://www.miningremediation.gov.uk/
+- https://www.ordnancesurvey.co.uk/products/open-data
+- https://geo.nls.uk/maps/api/nls/
+- https://www.gov.uk/government/publications/uk-geospatial-data-standards-register/national-geospatial-data-standards-register
+- https://www.gov.uk/government/publications/data-standards-authority-standards-catalogue/standards-catalogue
+
+These are **seed index candidates**, not assertions that each URL is an API or a verified, freely reusable dataset. Confirm access, terms, machine readability and coverage during onboarding.
+
+## Maintenance proposal workflow
+1. Fetch an index through its supported API/feed/catalogue, or crawl publicly accessible pages where permitted.
+2. Extract candidate entries with evidence URLs and timestamps.
+3. Validate against schema and existing stable IDs; flag ambiguity rather than inventing fields.
+4. Test endpoint capabilities, licensing and actual coverage independently.
+5. Produce a human-readable GitHub PR with additions, removals, suspected replacements and provenance; do not silently activate or delete sources.
+6. Keep a reproducible snapshot and explicit last successful / last failed check.
+
+## Standards references
+- UK Geospatial Data Standards Register: https://www.gov.uk/government/publications/uk-geospatial-data-standards-register/national-geospatial-data-standards-register
+- Government DCAT 3 recommendation: https://www.gov.uk/government/publications/recommended-open-standards-for-government/using-metadata-to-describe-data-assets-in-a-data-catalogue
+- Geospatial metadata (UK GEMINI): https://www.gov.uk/government/publications/making-your-geospatial-data-easy-to-find-metadata-best-practice-guide-for-data-publishers/making-your-data-easy-to-find-metadata-best-practice-guide-for-data-publishers
+- Planning Data guidance: https://www.planning.data.gov.uk/guidance/specifications/
+- API standards: https://www.gov.uk/guidance/gds-api-technical-and-data-standards
